@@ -10,6 +10,9 @@
   body { margin:0; background:var(--bg); color:var(--ink); font-family:"Times New Roman", Times, serif; font-size:17px; line-height:1.5; }
   main { max-width:1120px; margin:0 auto; padding:32px 20px 48px; }
   h1 { font-size:30px; line-height:1.25; margin:0 0 10px; font-weight:bold; }
+  .code { font-size:15px; }
+  .code a { color:var(--mute); }
+  .code a:hover { color:var(--ink); }
   .controls { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:18px 0 10px; }
   .controls button { font-family:inherit; font-size:16px; padding:6px 16px; border:1px solid #9a9a9a; background:#fff; border-radius:4px; cursor:pointer; }
   .controls button.on { background:var(--ink); color:#fff; border-color:var(--ink); }
@@ -28,6 +31,7 @@
 <body>
 <main>
   <h1>CylVis: Pre-reconstruction scan sufficiency and gap localization for tropical tree stems from partial TLS</h1>
+  <div class="code"><a href="https://github.com/Harry33t/CylVis">Code on GitHub</a></div>
   <div class="controls" id="controls">
     <button data-f="0">1 station</button>
     <button data-f="1">2 stations</button>
