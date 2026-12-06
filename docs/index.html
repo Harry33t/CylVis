@@ -10,10 +10,7 @@
   body { margin:0; background:var(--bg); color:var(--ink); font-family:"Times New Roman", Times, serif; font-size:17px; line-height:1.5; }
   main { max-width:1120px; margin:0 auto; padding:32px 20px 48px; }
   h1 { font-size:30px; line-height:1.25; margin:0 0 10px; font-weight:bold; }
-  .lead { color:var(--mute); margin:0 0 22px; max-width:900px; }
-  .links a { display:inline-block; margin-right:10px; padding:5px 14px; border:1px solid var(--ink); border-radius:4px; color:var(--ink); text-decoration:none; font-size:15px; }
-  .links a:hover { background:var(--ink); color:#fff; }
-  .controls { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:26px 0 10px; }
+  .controls { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:18px 0 10px; }
   .controls button { font-family:inherit; font-size:16px; padding:6px 16px; border:1px solid #9a9a9a; background:#fff; border-radius:4px; cursor:pointer; }
   .controls button.on { background:var(--ink); color:#fff; border-color:var(--ink); }
   .status { font-size:17px; margin:4px 0 16px; min-height:52px; }
@@ -24,11 +21,6 @@
   canvas { display:block; width:100%; height:auto; }
   .legend { display:flex; gap:14px; font-size:14px; color:var(--mute); margin-top:6px; flex-wrap:wrap; }
   .sw { display:inline-block; width:12px; height:12px; border:1px solid #555; vertical-align:-1px; margin-right:4px; }
-  section.about { margin-top:40px; border-top:1px solid var(--line); padding-top:18px; }
-  section.about h2 { font-size:21px; margin:18px 0 6px; }
-  section.about p, section.about li { max-width:900px; }
-  code { font-family:Consolas, monospace; font-size:14px; background:#f3f3f3; padding:1px 4px; }
-  footer { margin-top:30px; font-size:14px; color:var(--mute); }
   @media (max-width: 980px) { .grid { grid-template-columns: 1fr 1fr; } }
   @media (max-width: 560px) { .grid { grid-template-columns: 1fr; } }
 </style>
@@ -36,9 +28,6 @@
 <body>
 <main>
   <h1>CylVis: Pre-reconstruction scan sufficiency and gap localization for tropical tree stems from partial TLS</h1>
-  <p class="lead">From the partial point cloud of the stations scanned so far, CylVis predicts whether the 1.5&ndash;6.0 m lower stem is sufficiently scanned for reconstruction, which 0.5 m slices will fail, and where on the stem surface the points are missing. The demo below replays one external test tree as stations are added.</p>
-  <div class="links"><a href="https://github.com/Harry33t/CylVis">Code</a></div>
-
   <div class="controls" id="controls">
     <button data-f="0">1 station</button>
     <button data-f="1">2 stations</button>
@@ -69,20 +58,6 @@
       <canvas id="crisk" width="500" height="700"></canvas>
     </div>
   </div>
-
-  <section class="about">
-    <h2>What the model sees</h2>
-    <p>The partial points of the 1.5&ndash;6.0 m segment are unwrapped into a grid of 9 height bins of 0.5 m and 12 azimuth sectors of 30&deg;, indexed by position on the stem surface. Each cell carries 16 descriptors of point density, local geometry, viewing configuration and visibility, computed from the partial points and the registered scanner positions only. A task-routed encoder sends the grid through a global Transformer branch for the segment output and an axial-attention branch for the slice and cell outputs.</p>
-    <h2>About this demo</h2>
-    <ul>
-      <li>Tree 080_T7 of the ForestScan plot FG6c2 (Paracou, French Guiana), an external test plot never used for training or model selection.</li>
-      <li>Predictions come from the frozen five-fold ensemble trained on plot FG5c1. Observed missing cells and failure references come from the co-registered all-station TLS and the reference QSM.</li>
-      <li>Azimuth sectors are measured counterclockwise from the x-axis of the plot coordinates.</li>
-    </ul>
-    <h2>Code</h2>
-    <p>The repository contains the surface-aligned representation (<code>cylvis/representation.py</code>), the task-routed encoder (<code>cylvis/model.py</code>) and a short example that builds the grid and runs a forward pass.</p>
-  </section>
-  <footer>Point data derived from ForestScan (Chavana-Bryant et al., 2026, Earth System Science Data 18, 1243&ndash;1274).</footer>
 </main>
 <script src="demo_data.js"></script>
 <script>
