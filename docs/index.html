@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CylVis: scan sufficiency and gap localization from partial TLS</title>
+<style>
+  :root { --ink:#1d1d1f; --mute:#5a5a5a; --line:#d9d9d9; --bg:#ffffff; --panel:#fafafa; --miss:#b2182b; --inv:#c8c8c8; --hl:#1fb5e0; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:"Times New Roman", Times, serif; font-size:17px; line-height:1.5; }
+  main { max-width:1120px; margin:0 auto; padding:32px 20px 48px; }
+  h1 { font-size:30px; line-height:1.25; margin:0 0 10px; font-weight:bold; }
+  .lead { color:var(--mute); margin:0 0 22px; max-width:900px; }
+  .links a { display:inline-block; margin-right:10px; padding:5px 14px; border:1px solid var(--ink); border-radius:4px; color:var(--ink); text-decoration:none; font-size:15px; }
+  .links a:hover { background:var(--ink); color:#fff; }
+  .controls { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:26px 0 10px; }
+  .controls button { font-family:inherit; font-size:16px; padding:6px 16px; border:1px solid #9a9a9a; background:#fff; border-radius:4px; cursor:pointer; }
+  .controls button.on { background:var(--ink); color:#fff; border-color:var(--ink); }
+  .status { font-size:17px; margin:4px 0 16px; min-height:52px; }
+  .status b { font-size:18px; }
+  .grid { display:grid; grid-template-columns: 280px 1fr 1fr 250px; gap:18px; align-items:start; }
+  .panel h3 { font-size:17px; margin:0 0 6px; font-weight:bold; }
+  .panel .sub { font-size:14px; color:var(--mute); margin:4px 0 0; }
+  canvas { display:block; width:100%; height:auto; }
+  .legend { display:flex; gap:14px; font-size:14px; color:var(--mute); margin-top:6px; flex-wrap:wrap; }
+  .sw { display:inline-block; width:12px; height:12px; border:1px solid #555; vertical-align:-1px; margin-right:4px; }
+  section.about { margin-top:40px; border-top:1px solid var(--line); padding-top:18px; }
+  section.about h2 { font-size:21px; margin:18px 0 6px; }
+  section.about p, section.about li { max-width:900px; }
+  code { font-family:Consolas, monospace; font-size:14px; background:#f3f3f3; padding:1px 4px; }
+  footer { margin-top:30px; font-size:14px; color:var(--mute); }
+  @media (max-width: 980px) { .grid { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 560px) { .grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>CylVis: Pre-reconstruction scan sufficiency and gap localization for tropical tree stems from partial TLS</h1>
+  <p class="lead">From the partial point cloud of the stations scanned so far, CylVis predicts whether the 1.5&ndash;6.0 m lower stem is sufficiently scanned for reconstruction, which 0.5 m slices will fail, and where on the stem surface the points are missing. The demo below replays one external test tree as stations are added.</p>
+  <div class="links"><a href="https://github.com/Harry33t/CylVis">Code</a></div>
+
+  <div class="controls" id="controls">
+    <button data-f="0">1 station</button>
+    <button data-f="1">2 stations</button>
+    <button data-f="2">4 stations</button>
+    <button id="play">Pause</button>
+  </div>
+  <div class="status" id="status"></div>
+
+  <div class="grid">
+    <div class="panel">
+      <h3>(a) Partial points</h3>
+      <canvas id="c3d" width="560" height="620"></canvas>
+      <canvas id="ctop" width="560" height="400"></canvas>
+      <p class="sub">Side view rotating about the stem axis, horizontal scale exaggerated 4 times; top view with station directions below.</p>
+    </div>
+    <div class="panel">
+      <h3>(b) Observed missing cells</h3>
+      <canvas id="cobs" width="640" height="560"></canvas>
+      <div class="legend"><span><span class="sw" style="background:var(--miss)"></span>missing</span><span><span class="sw" style="background:#fff"></span>observed</span><span><span class="sw" style="background:var(--inv)"></span>outside the valid mask</span></div>
+    </div>
+    <div class="panel">
+      <h3>(c) Predicted missing probability</h3>
+      <canvas id="cpred" width="640" height="560"></canvas>
+      <div class="legend"><span>Boxes mark the three highest-ranked cells.</span></div>
+    </div>
+    <div class="panel">
+      <h3>(d) Segment and slice risk</h3>
+      <canvas id="crisk" width="500" height="700"></canvas>
+    </div>
+  </div>
+
+  <section class="about">
+    <h2>What the model sees</h2>
+    <p>The partial points of the 1.5&ndash;6.0 m segment are unwrapped into a grid of 9 height bins of 0.5 m and 12 azimuth sectors of 30&deg;, indexed by position on the stem surface. Each cell carries 16 descriptors of point density, local geometry, viewing configuration and visibility, computed from the partial points and the registered scanner positions only. A task-routed encoder sends the grid through a global Transformer branch for the segment output and an axial-attention branch for the slice and cell outputs.</p>
+    <h2>About this demo</h2>
+    <ul>
+      <li>Tree 080_T7 of the ForestScan plot FG6c2 (Paracou, French Guiana), an external test plot never used for training or model selection.</li>
+      <li>Predictions come from the frozen five-fold ensemble trained on plot FG5c1. Observed missing cells and failure references come from the co-registered all-station TLS and the reference QSM.</li>
+      <li>Azimuth sectors are measured counterclockwise from the x-axis of the plot coordinates.</li>
+    </ul>
+    <h2>Code</h2>
+    <p>The repository contains the surface-aligned representation (<code>cylvis/representation.py</code>), the task-routed encoder (<code>cylvis/model.py</code>) and a short example that builds the grid and runs a forward pass.</p>
+  </section>
+  <footer>Point data derived from ForestScan (Chavana-Bryant et al., 2026, Earth System Science Data 18, 1243&ndash;1274).</footer>
+</main>
+<script src="demo_data.js"></script>
+<script>
+(function () {
+  const MAGMA = [[0,0,4],[6,5,26],[20,14,54],[37,18,85],[59,15,112],[81,18,124],[100,26,128],[120,34,129],[140,41,129],[161,48,126],[183,55,121],[202,62,114],[222,73,104],[237,90,95],[247,112,92],[252,137,97],[254,159,109],[254,183,126],[254,207,146],[253,231,169],[252,253,191]];
+  const SCOL = ["#1f6fb4", "#e08a1e", "#2a9d5c", "#cc79a7"];
+  const MISS = "#b2182b", INV = "#c8c8c8", HL = "#1fb5e0";
+  const F = DEMO.frames;
+  const FONT = '"Times New Roman", Times, serif';
+  function magma(v) { v = Math.max(0, Math.min(1, v)) * 20; const i = Math.min(19, Math.floor(v)), t = v - i, a = MAGMA[i], b = MAGMA[i + 1]; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
+  function rgb(c, a) { return "rgba(" + c.map(Math.round).join(",") + "," + (a === undefined ? 1 : a) + ")"; }
+  function hex2rgb(h) { return [parseInt(h.substr(1, 2), 16), parseInt(h.substr(3, 2), 16), parseInt(h.substr(5, 2), 16)]; }
+  function mix(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
+  function ease(t) { return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }
+
+  let cur = 0, prev = 0, tStart = 0, playing = true, lastSwitch = 0, angle = 0.6;
+  const DUR = 900, HOLD = 3600;
+  const R = (function () { let m = 0; F[2].pts.forEach(p => { m = Math.max(m, Math.hypot(p[0], p[1])); }); return m; })();
+  const stationIndex = {}; F.forEach(f => f.stations.forEach(s => { if (!(s.id in stationIndex)) stationIndex[s.id] = Object.keys(stationIndex).length; }));
+
+  function setStatus() {
+    const f = F[cur];
+    let miss = 0, valid = 0;
+    f.cell_truth.forEach(r => r.forEach(v => { if (v !== null) { valid++; miss += v; } }));
+    const failSlices = f.slice_truth.filter(v => v === 1).length;
+    document.getElementById("status").innerHTML =
+      "<b>" + f.n_stations + (f.n_stations > 1 ? " stations" : " station") + "</b>: predicted segment failure probability <b>" + f.segment.toFixed(2) + "</b> " +
+      "(reference: " + (f.segment_truth ? "fail" : "pass") + "). " + miss + " of " + valid + " valid surface cells and " + failSlices + " of 9 slices fail in the reference.";
+    document.querySelectorAll("#controls button[data-f]").forEach(b => b.classList.toggle("on", +b.dataset.f === cur));
+  }
+  function go(i, now) { if (i === cur) return; prev = cur; cur = i; tStart = now; lastSwitch = now; setStatus(); }
+
+  function ctx(id) { const c = document.getElementById(id); return [c, c.getContext("2d")]; }
+
+  function drawPoints3D(now, t) {
+    const [c, g] = ctx("c3d"); const W = c.width, H = c.height;
+    g.clearRect(0, 0, W, H);
+    const top = 30, bot = H - 70, sz = (bot - top) / 4.5, ex = 4, cx = W / 2 + 20;
+    g.strokeStyle = "#333"; g.lineWidth = 1.5; g.font = "30px " + FONT; g.fillStyle = "#333"; g.textAlign = "right";
+    g.beginPath(); g.moveTo(70, top); g.lineTo(70, bot); g.stroke();
+    [1.5, 3.0, 4.5, 6.0].forEach(h => { const y = bot - (h - 1.5) * sz; g.beginPath(); g.moveTo(64, y); g.lineTo(70, y); g.stroke(); g.fillText(h.toFixed(1), 60, y + 10); });
+    g.save(); g.translate(22, (top + bot) / 2); g.rotate(-Math.PI / 2); g.textAlign = "center"; g.fillText("Height (m)", 0, 0); g.restore();
+    const ca = Math.cos(angle), sa = Math.sin(angle);
+    function layer(f, alpha) {
+      if (alpha <= 0.01) return;
+      const pts = f.pts.map(p => { const u = p[0] * ca - p[1] * sa, v = p[0] * sa + p[1] * ca; return [u, v, p[2], p[3]]; }).sort((a, b) => b[1] - a[1]);
+      pts.forEach(p => {
+        const shade = 0.55 + 0.45 * Math.max(0, Math.min(1, 0.5 - p[1] / (2 * R)));
+        const col = mix([255, 255, 255], hex2rgb(SCOL[p[3]]), shade);
+        g.fillStyle = rgb(col, alpha); g.fillRect(cx + p[0] * sz * ex - 1.6, bot - (p[2] - 1.5) * sz - 1.6, 3.2, 3.2);
+      });
+      f.stations.forEach(s => {
+        const a = s.az * Math.PI / 180, x = Math.cos(a), y = Math.sin(a);
+        const u = x * ca - y * sa, v = x * sa + y * ca;
+        const px = cx + u * (W / 2 - 40), py = bot + 30 - v * 14;
+        g.fillStyle = rgb(hex2rgb(SCOL[stationIndex[s.id]]), alpha * (v > 0 ? 0.45 : 1));
+        g.beginPath(); g.moveTo(px, py - 12); g.lineTo(px - 7, py + 6); g.lineTo(px + 7, py + 6); g.closePath(); g.fill();
+      });
+    }
+    layer(F[prev], 1 - t); layer(F[cur], t);
+  }
+
+  function drawTop(t) {
+    const [c, g] = ctx("ctop"); const W = c.width, H = c.height;
+    g.clearRect(0, 0, W, H);
+    const cx = W / 2, cy = H / 2 - 6, s = (H / 2 - 40) / (R * 1.0);
+    function layer(f, alpha) {
+      if (alpha <= 0.01) return;
+      f.pts.forEach(p => { g.fillStyle = rgb(hex2rgb(SCOL[p[3]]), alpha * 0.9); g.fillRect(cx + p[0] * s - 1.4, cy - p[1] * s - 1.4, 2.8, 2.8); });
+      f.stations.forEach(st => {
+        const a = st.az * Math.PI / 180, x0 = cx + Math.cos(a) * (R * 1.75) * s, y0 = cy - Math.sin(a) * (R * 1.75) * s, x1 = cx + Math.cos(a) * (R * 1.12) * s, y1 = cy - Math.sin(a) * (R * 1.12) * s;
+        const col = rgb(hex2rgb(SCOL[stationIndex[st.id]]), alpha);
+        g.strokeStyle = col; g.fillStyle = col; g.lineWidth = 3;
+        g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+        const ang = Math.atan2(y1 - y0, x1 - x0); g.beginPath(); g.moveTo(x1, y1); g.lineTo(x1 - 14 * Math.cos(ang - 0.45), y1 - 14 * Math.sin(ang - 0.45)); g.lineTo(x1 - 14 * Math.cos(ang + 0.45), y1 - 14 * Math.sin(ang + 0.45)); g.closePath(); g.fill();
+      });
+    }
+    layer(F[prev], 1 - t); layer(F[cur], t);
+    const bar = 0.1 * s; g.strokeStyle = "#333"; g.lineWidth = 3; g.beginPath(); g.moveTo(20, H - 18); g.lineTo(20 + bar, H - 18); g.stroke();
+    g.fillStyle = "#333"; g.font = "28px " + FONT; g.textAlign = "left"; g.fillText("10 cm", 28 + bar, H - 11);
+  }
+
+  function gridFrame(g, W, H) {
+    const left = 104, top = 16, cs = Math.min((W - left - 16) / 12, (H - top - 92) / 9);
+    return { left, top, cs, w: 12 * cs, h: 9 * cs };
+  }
+  function axes(g, L) {
+    g.strokeStyle = "#222"; g.lineWidth = 2; g.strokeRect(L.left, L.top, L.w, L.h);
+    g.fillStyle = "#333"; g.font = "30px " + FONT; g.textAlign = "right";
+    ["1.5", "3.0", "4.5", "6.0"].forEach((s, b) => { const y = L.top + L.h - b * 3 * L.cs; g.fillText(s, L.left - 10, y + 10); });
+    g.save(); g.translate(18, L.top + L.h / 2); g.rotate(-Math.PI / 2); g.textAlign = "center"; g.fillText("Height (m)", 0, 0); g.restore();
+    g.textAlign = "center"; ["0°", "180°", "360°"].forEach((s, a) => g.fillText(s, L.left + a * 6 * L.cs, L.top + L.h + 34));
+    g.fillText("Surface azimuth", L.left + L.w / 2, L.top + L.h + 74);
+  }
+  function drawObs(t) {
+    const [c, g] = ctx("cobs"); g.clearRect(0, 0, c.width, c.height); const L = gridFrame(g, c.width, c.height);
+    for (let h = 0; h < 9; h++) for (let a = 0; a < 12; a++) {
+      const col = v => v === null ? hex2rgb(INV) : (v ? hex2rgb(MISS) : [255, 255, 255]);
+      g.fillStyle = rgb(mix(col(F[prev].cell_truth[h][a]), col(F[cur].cell_truth[h][a]), t));
+      const x = L.left + a * L.cs, y = L.top + (8 - h) * L.cs; g.fillRect(x, y, L.cs, L.cs);
+      g.strokeStyle = "rgba(60,60,60,0.55)"; g.lineWidth = 1; g.strokeRect(x, y, L.cs, L.cs);
+    }
+    axes(g, L);
+  }
+  function top3(f) {
+    const all = []; f.cell.forEach((r, h) => r.forEach((v, a) => { if (v !== null) all.push([v, h, a]); }));
+    return all.sort((x, y) => y[0] - x[0]).slice(0, 3);
+  }
+  function drawPred(t) {
+    const [c, g] = ctx("cpred"); g.clearRect(0, 0, c.width, c.height); const L = gridFrame(g, c.width - 50, c.height);
+    for (let h = 0; h < 9; h++) for (let a = 0; a < 12; a++) {
+      const col = v => v === null ? hex2rgb(INV) : magma(v);
+      g.fillStyle = rgb(mix(col(F[prev].cell[h][a]), col(F[cur].cell[h][a]), t));
+      const x = L.left + a * L.cs, y = L.top + (8 - h) * L.cs; g.fillRect(x, y, L.cs, L.cs);
+      g.strokeStyle = "rgba(0,0,0,0.5)"; g.lineWidth = 1; g.strokeRect(x, y, L.cs, L.cs);
+    }
+    if (t > 0.6) top3(F[cur]).forEach((e, k) => {
+      const x = L.left + e[2] * L.cs, y = L.top + (8 - e[1]) * L.cs;
+      g.globalAlpha = (t - 0.6) / 0.4; g.strokeStyle = HL; g.lineWidth = 3.5; g.strokeRect(x + 2, y + 2, L.cs - 4, L.cs - 4);
+      g.fillStyle = e[0] > 0.55 ? "#000" : "#fff"; g.font = "bold 30px " + FONT; g.textAlign = "center"; g.fillText(String(k + 1), x + L.cs / 2, y + L.cs / 2 + 8); g.globalAlpha = 1;
+    });
+    axes(g, L);
+    const bx = L.left + L.w + 16, bw = 16;
+    for (let i = 0; i < 100; i++) { g.fillStyle = rgb(magma(i / 99)); g.fillRect(bx, L.top + L.h - (i + 1) * L.h / 100, bw, L.h / 100 + 1); }
+    g.strokeStyle = "#222"; g.lineWidth = 1.5; g.strokeRect(bx, L.top, bw, L.h);
+    g.fillStyle = "#333"; g.font = "28px " + FONT; g.textAlign = "left"; g.fillText("1", bx + bw + 5, L.top + 14); g.fillText("0", bx + bw + 5, L.top + L.h);
+  }
+  function drawRisk(t) {
+    const [c, g] = ctx("crisk"); const W = c.width, H = c.height; g.clearRect(0, 0, W, H);
+    const x0 = 92, x1 = W - 34, sx = v => x0 + v * (x1 - x0);
+    g.font = "30px " + FONT; g.fillStyle = "#333"; g.textAlign = "left"; g.fillText("Segment", x0, 34);
+    g.strokeStyle = "#bbb"; g.lineWidth = 3; g.beginPath(); g.moveTo(x0, 62); g.lineTo(x1, 62); g.stroke();
+    const seg = F[prev].segment + (F[cur].segment - F[prev].segment) * t, dx = sx(seg);
+    g.fillStyle = "#1f6fb4"; g.beginPath(); g.moveTo(dx, 50); g.lineTo(dx + 12, 62); g.lineTo(dx, 74); g.lineTo(dx - 12, 62); g.closePath(); g.fill();
+    g.fillStyle = "#333"; g.textAlign = "center"; g.fillText(seg.toFixed(2), Math.max(x0 + 24, Math.min(x1 - 24, dx)), 104);
+    const top = 160, bot = H - 130, sh = (bot - top) / 9;
+    g.textAlign = "left"; g.fillText("Slices", x0, top - 14);
+    g.strokeStyle = "#222"; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x0, top); g.lineTo(x0, bot); g.lineTo(x1, bot); g.stroke();
+    g.setLineDash([6, 5]); g.strokeStyle = "#777"; g.beginPath(); g.moveTo(sx(0.5), top); g.lineTo(sx(0.5), bot); g.stroke(); g.setLineDash([]);
+    for (let h = 0; h < 9; h++) {
+      const a = F[prev].slice[h], b = F[cur].slice[h]; const y = bot - (h + 1) * sh + 5;
+      if (b === null && a === null) continue;
+      const v = (a === null ? 0 : a) + ((b === null ? 0 : b) - (a === null ? 0 : a)) * t;
+      g.fillStyle = rgb(magma(v)); g.fillRect(x0 + 1, y, sx(v) - x0, sh - 10);
+      g.strokeStyle = "rgba(0,0,0,0.4)"; g.lineWidth = 1; g.strokeRect(x0 + 1, y, sx(v) - x0, sh - 10);
+      if (t > 0.6 && F[cur].slice_truth[h] === 1) { g.fillStyle = MISS; g.font = "bold 30px " + FONT; g.textAlign = "left"; g.fillText("×", x1 + 4, y + sh / 2 + 2); }
+    }
+    g.fillStyle = "#333"; g.font = "30px " + FONT; g.textAlign = "right";
+    ["1.5", "3.0", "4.5", "6.0"].forEach((s, b) => g.fillText(s, x0 - 10, bot - b * 3 * sh + 10));
+    g.textAlign = "center"; ["0", "0.5", "1"].forEach((s, k) => g.fillText(s, sx(k / 2), bot + 34));
+    g.fillText("Failure probability", (x0 + x1) / 2, bot + 70);
+    g.font = "25px " + FONT; g.fillStyle = "#666"; g.textAlign = "left"; g.fillText("× slice fails in the reference", x0, H - 6);
+  }
+
+  function frame(now) {
+    if (playing && now - lastSwitch > HOLD) go((cur + 1) % F.length, now);
+    const t = ease(Math.min(1, (now - tStart) / DUR));
+    angle += 0.006;
+    drawPoints3D(now, t); drawTop(t); drawObs(t); drawPred(t); drawRisk(t);
+    requestAnimationFrame(frame);
+  }
+  document.querySelectorAll("#controls button[data-f]").forEach(b => b.addEventListener("click", () => { playing = false; document.getElementById("play").textContent = "Play"; go(+b.dataset.f, performance.now()); }));
+  document.getElementById("play").addEventListener("click", e => { playing = !playing; e.target.textContent = playing ? "Pause" : "Play"; lastSwitch = performance.now(); });
+  prev = 0; cur = 0; tStart = -1e9; setStatus(); requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
