@@ -60,6 +60,7 @@
     <div class="panel">
       <h3>(d) Segment and slice risk</h3>
       <canvas id="crisk" width="500" height="700"></canvas>
+      <div class="legend"><span><span class="sw" style="background:var(--miss)"></span>fail</span><span><span class="sw" style="background:#969696"></span>predicted pass</span><span><span class="sw" style="background:#fff"></span>reference pass</span></div>
     </div>
   </div>
 </main>
@@ -191,29 +192,37 @@
   }
   function drawRisk(t) {
     const [c, g] = ctx("crisk"); const W = c.width, H = c.height; g.clearRect(0, 0, W, H);
-    const x0 = 92, x1 = W - 34, sx = v => x0 + v * (x1 - x0);
-    g.font = "30px " + FONT; g.fillStyle = "#333"; g.textAlign = "left"; g.fillText("Segment", x0, 34);
-    g.strokeStyle = "#bbb"; g.lineWidth = 3; g.beginPath(); g.moveTo(x0, 62); g.lineTo(x1, 62); g.stroke();
-    const seg = F[prev].segment + (F[cur].segment - F[prev].segment) * t, dx = sx(seg);
-    g.fillStyle = "#1f6fb4"; g.beginPath(); g.moveTo(dx, 50); g.lineTo(dx + 12, 62); g.lineTo(dx, 74); g.lineTo(dx - 12, 62); g.closePath(); g.fill();
-    g.fillStyle = "#333"; g.textAlign = "center"; g.fillText(seg.toFixed(2), Math.max(x0 + 24, Math.min(x1 - 24, dx)), 104);
-    const top = 160, bot = H - 130, sh = (bot - top) / 9;
-    g.textAlign = "left"; g.fillText("Slices", x0, top - 14);
-    g.strokeStyle = "#222"; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x0, top); g.lineTo(x0, bot); g.lineTo(x1, bot); g.stroke();
-    g.setLineDash([6, 5]); g.strokeStyle = "#777"; g.beginPath(); g.moveTo(sx(0.5), top); g.lineTo(sx(0.5), bot); g.stroke(); g.setLineDash([]);
-    for (let h = 0; h < 9; h++) {
-      const a = F[prev].slice[h], b = F[cur].slice[h]; const y = bot - (h + 1) * sh + 5;
-      if (b === null && a === null) continue;
-      const v = (a === null ? 0 : a) + ((b === null ? 0 : b) - (a === null ? 0 : a)) * t;
-      g.fillStyle = rgb(magma(v)); g.fillRect(x0 + 1, y, sx(v) - x0, sh - 10);
-      g.strokeStyle = "rgba(0,0,0,0.4)"; g.lineWidth = 1; g.strokeRect(x0 + 1, y, sx(v) - x0, sh - 10);
-      if (t > 0.6 && F[cur].slice_truth[h] === 1) { g.fillStyle = MISS; g.font = "bold 30px " + FONT; g.textAlign = "left"; g.fillText("×", x1 + 4, y + sh / 2 + 2); }
+    const x0 = 118, x1 = 372, sx = v => x0 + v * (x1 - x0), rc = 440, rs = 28;
+    const BAR = [150, 150, 150], RED = hex2rgb(MISS), WHITE = [255, 255, 255];
+    const lerp = (a, b) => a + (b - a) * t;
+    function row(label, y, h, a, b, ta, tb, bold) {
+      const v = lerp(a === null ? 0 : a, b === null ? 0 : b);
+      g.fillStyle = "#222"; g.font = (bold ? "bold " : "") + "26px " + FONT; g.textAlign = "right"; g.fillText(label, x0 - 12, y + h / 2 + 9);
+      g.fillStyle = rgb(v > 0.5 ? RED : BAR); g.fillRect(x0, y + 4, sx(v) - x0, h - 8);
+      const col = k => k ? RED : WHITE;
+      g.fillStyle = rgb(mix(col(ta), col(tb), t)); g.fillRect(rc - rs / 2, y + h / 2 - rs / 2, rs, rs);
+      g.strokeStyle = "#444"; g.lineWidth = 1.5; g.strokeRect(rc - rs / 2, y + h / 2 - rs / 2, rs, rs);
     }
-    g.fillStyle = "#333"; g.font = "30px " + FONT; g.textAlign = "right";
-    ["1.5", "3.0", "4.5", "6.0"].forEach((s, b) => g.fillText(s, x0 - 10, bot - b * 3 * sh + 10));
-    g.textAlign = "center"; ["0", "0.5", "1"].forEach((s, k) => g.fillText(s, sx(k / 2), bot + 34));
-    g.fillText("Failure probability", (x0 + x1) / 2, bot + 70);
-    g.font = "25px " + FONT; g.fillStyle = "#666"; g.textAlign = "left"; g.fillText("× slice fails in the reference", x0, H - 6);
+    g.fillStyle = "#333"; g.font = "bold 26px " + FONT; g.textAlign = "center";
+    g.fillText("Predicted", (x0 + x1) / 2, 30); g.fillText("Reference", rc, 30);
+    const top = 52, segH = 54, sliceTop = top + segH + 34, bot = H - 112, sh = (bot - sliceTop) / 9;
+    // threshold line behind the bars
+    g.setLineDash([6, 5]); g.strokeStyle = "#777"; g.lineWidth = 1.5;
+    g.beginPath(); g.moveTo(sx(0.5), top); g.lineTo(sx(0.5), bot); g.stroke(); g.setLineDash([]);
+    row("Segment", top, segH, F[prev].segment, F[cur].segment, F[prev].segment_truth, F[cur].segment_truth, true);
+    g.fillStyle = "#222"; g.font = "24px " + FONT; g.textAlign = "left";
+    g.fillText(lerp(F[prev].segment, F[cur].segment).toFixed(2), Math.min(sx(lerp(F[prev].segment, F[cur].segment)) + 6, x1 - 40), top + segH / 2 + 8);
+    g.strokeStyle = "#ccc"; g.lineWidth = 1; g.beginPath(); g.moveTo(10, top + segH + 14); g.lineTo(W - 10, top + segH + 14); g.stroke();
+    g.fillStyle = "#555"; g.font = "22px " + FONT; g.textAlign = "right"; g.fillText("Slice (m)", x0 - 12, sliceTop - 4);
+    for (let h = 0; h < 9; h++) {
+      const lo = (1.5 + 0.5 * h).toFixed(1), hi = (2.0 + 0.5 * h).toFixed(1);
+      row(lo + "\u2013" + hi, bot - (h + 1) * sh, sh, F[prev].slice[h], F[cur].slice[h], F[prev].slice_truth[h], F[cur].slice_truth[h], false);
+    }
+    g.strokeStyle = "#222"; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x0, top); g.lineTo(x0, bot); g.lineTo(x1, bot); g.stroke();
+    g.fillStyle = "#333"; g.font = "26px " + FONT; g.textAlign = "center";
+    ["0", "0.5", "1"].forEach((s, k) => g.fillText(s, sx(k / 2), bot + 30));
+    g.fillText("Failure probability", (x0 + x1) / 2, bot + 64);
+    g.font = "22px " + FONT; g.fillStyle = "#555"; g.fillText("Dashed line: 0.5 rescan threshold", (x0 + x1) / 2 + 20, bot + 98);
   }
 
   function frame(now) {
