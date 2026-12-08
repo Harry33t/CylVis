@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CylVis: scan sufficiency and gap localization from partial TLS</title>
+<title>ScanSuff-Net: Scan sufficiency assessment and missing-surface localization for tropical tree stems from incomplete TLS point clouds</title>
 <style>
   :root { --ink:#1d1d1f; --mute:#5a5a5a; --line:#d9d9d9; --bg:#ffffff; --panel:#fafafa; --miss:#b2182b; --inv:#c8c8c8; --hl:#1fb5e0; }
   * { box-sizing:border-box; }
@@ -30,7 +30,7 @@
 </head>
 <body>
 <main>
-  <h1>CylVis: Pre-reconstruction scan sufficiency and gap localization for tropical tree stems from partial TLS</h1>
+  <h1>ScanSuff-Net: Scan sufficiency assessment and missing-surface localization for tropical tree stems from incomplete TLS point clouds</h1>
   <div class="code"><a href="https://github.com/Harry33t/CylVis">Code on GitHub</a></div>
   <div class="controls" id="controls">
     <button data-f="0">1 station</button>
@@ -42,13 +42,13 @@
 
   <div class="grid">
     <div class="panel">
-      <h3>(a) Partial points</h3>
+      <h3>(a) Observed points</h3>
       <canvas id="c3d" width="560" height="620"></canvas>
-      <canvas id="ctop" width="560" height="400"></canvas>
-      <p class="sub">Side view rotating about the stem axis, horizontal scale exaggerated 4 times; top view with station directions below.</p>
+      <canvas id="ctop" width="560" height="560"></canvas>
+      <p class="sub">Side view rotating about the stem axis, horizontal scale exaggerated 4 times. Top view below with station directions. Angles are measured counterclockwise from the plot x-axis, the same convention as the surface azimuth in (b) and (c).</p>
     </div>
     <div class="panel">
-      <h3>(b) Observed missing cells</h3>
+      <h3>(b) Reference missing cells</h3>
       <canvas id="cobs" width="640" height="560"></canvas>
       <div class="legend"><span><span class="sw" style="background:var(--miss)"></span>missing</span><span><span class="sw" style="background:#fff"></span>observed</span><span><span class="sw" style="background:var(--inv)"></span>outside the valid mask</span></div>
     </div>
@@ -76,6 +76,7 @@
   function rgb(c, a) { return "rgba(" + c.map(Math.round).join(",") + "," + (a === undefined ? 1 : a) + ")"; }
   function hex2rgb(h) { return [parseInt(h.substr(1, 2), 16), parseInt(h.substr(3, 2), 16), parseInt(h.substr(5, 2), 16)]; }
   function mix(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
+  function sep(a, b) { return Math.round(Math.abs(((a - b + 540) % 360) - 180)); }
   function ease(t) { return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }
 
   let cur = 0, prev = 0, tStart = 0, playing = true, lastSwitch = 0, angle = 0.6;
@@ -88,8 +89,13 @@
     let miss = 0, valid = 0;
     f.cell_truth.forEach(r => r.forEach(v => { if (v !== null) { valid++; miss += v; } }));
     const failSlices = f.slice_truth.filter(v => v === 1).length;
+    const st = f.stations.slice().sort((a, b) => a.az - b.az);
+    const list = xs => xs.length === 1 ? xs[0] : xs.slice(0, -1).join(", ") + (xs.length > 2 ? "," : "") + " and " + xs[xs.length - 1];
+    let geo = (st.length > 1 ? "Stations at " : "Station at ") + list(st.map(s => Math.round(s.az) + "°")) + ", " + list(st.map(s => s.dist.toFixed(1))) + " m from the stem";
+    if (st.length === 2) geo += ", " + sep(st[0].az, st[1].az) + "° apart";
+    geo += ". ";
     document.getElementById("status").innerHTML =
-      "<b>" + f.n_stations + (f.n_stations > 1 ? " stations" : " station") + "</b>: predicted segment failure probability <b>" + f.segment.toFixed(2) + "</b> " +
+      geo + "<br><b>" + f.n_stations + (f.n_stations > 1 ? " stations" : " station") + "</b>: predicted segment failure probability <b>" + f.segment.toFixed(2) + "</b> " +
       "(reference: " + (f.segment_truth ? "fail" : "pass") + "). " + miss + " of " + valid + " valid surface cells and " + failSlices + " of 9 slices fail in the reference.";
     document.querySelectorAll("#controls button[data-f]").forEach(b => b.classList.toggle("on", +b.dataset.f === cur));
   }
@@ -128,17 +134,36 @@
   function drawTop(t) {
     const [c, g] = ctx("ctop"); const W = c.width, H = c.height;
     g.clearRect(0, 0, W, H);
-    const cx = W / 2, cy = H / 2 - 6, s = (H / 2 - 40) / (R * 1.0);
+    const cx = W / 2, cy = H / 2 - 10, rt = Math.min(W, H) / 2 - 78, s = rt / (R * 1.75);
+    // 0 deg reference along the plot x-axis
+    g.setLineDash([5, 5]); g.strokeStyle = "#999"; g.lineWidth = 1.5;
+    g.beginPath(); g.moveTo(cx + R * 1.12 * s, cy); g.lineTo(cx + rt + 20, cy); g.stroke(); g.setLineDash([]);
+    g.fillStyle = "#777"; g.font = "24px " + FONT; g.textAlign = "left"; g.fillText("0°", cx + rt + 26, cy + 8);
     function layer(f, alpha) {
       if (alpha <= 0.01) return;
       f.pts.forEach(p => { g.fillStyle = rgb(hex2rgb(SCOL[p[3]]), alpha * 0.9); g.fillRect(cx + p[0] * s - 1.4, cy - p[1] * s - 1.4, 2.8, 2.8); });
       f.stations.forEach(st => {
-        const a = st.az * Math.PI / 180, x0 = cx + Math.cos(a) * (R * 1.75) * s, y0 = cy - Math.sin(a) * (R * 1.75) * s, x1 = cx + Math.cos(a) * (R * 1.12) * s, y1 = cy - Math.sin(a) * (R * 1.12) * s;
+        const a = st.az * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a);
+        const x0 = cx + ca * rt, y0 = cy - sa * rt, x1 = cx + ca * R * 1.12 * s, y1 = cy - sa * R * 1.12 * s;
         const col = rgb(hex2rgb(SCOL[stationIndex[st.id]]), alpha);
         g.strokeStyle = col; g.fillStyle = col; g.lineWidth = 3;
         g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
         const ang = Math.atan2(y1 - y0, x1 - x0); g.beginPath(); g.moveTo(x1, y1); g.lineTo(x1 - 14 * Math.cos(ang - 0.45), y1 - 14 * Math.sin(ang - 0.45)); g.lineTo(x1 - 14 * Math.cos(ang + 0.45), y1 - 14 * Math.sin(ang + 0.45)); g.closePath(); g.fill();
+        g.font = "bold 26px " + FONT; g.textAlign = "center";
+        g.fillText(Math.round(st.az) + "°", cx + ca * (rt + 40), cy - sa * (rt + 34) + 9);
       });
+      if (f.stations.length === 2) {
+        // arc through the smaller angle between the two stations
+        let a0 = f.stations[0].az, a1 = f.stations[1].az;
+        let d = ((a1 - a0 + 540) % 360) - 180;
+        const rr = R * 1.42 * s, steps = 48;
+        g.strokeStyle = rgb([80, 80, 80], alpha); g.lineWidth = 1.8; g.beginPath();
+        for (let k = 0; k <= steps; k++) { const aa = (a0 + d * k / steps) * Math.PI / 180; const x = cx + Math.cos(aa) * rr, y = cy - Math.sin(aa) * rr; k ? g.lineTo(x, y) : g.moveTo(x, y); }
+        g.stroke();
+        const am = (a0 + d / 2) * Math.PI / 180;
+        g.fillStyle = rgb([60, 60, 60], alpha); g.font = "24px " + FONT; g.textAlign = "center";
+        g.fillText(Math.abs(Math.round(d)) + "°", cx + Math.cos(am) * (rr + 26), cy - Math.sin(am) * (rr + 26) + 8);
+      }
     }
     layer(F[prev], 1 - t); layer(F[cur], t);
     const bar = 0.1 * s; g.strokeStyle = "#333"; g.lineWidth = 3; g.beginPath(); g.moveTo(20, H - 18); g.lineTo(20 + bar, H - 18); g.stroke();
@@ -210,8 +235,9 @@
     g.setLineDash([6, 5]); g.strokeStyle = "#777"; g.lineWidth = 1.5;
     g.beginPath(); g.moveTo(sx(0.5), top); g.lineTo(sx(0.5), bot); g.stroke(); g.setLineDash([]);
     row("Segment", top, segH, F[prev].segment, F[cur].segment, F[prev].segment_truth, F[cur].segment_truth, true);
-    g.fillStyle = "#222"; g.font = "24px " + FONT; g.textAlign = "left";
-    g.fillText(lerp(F[prev].segment, F[cur].segment).toFixed(2), Math.min(sx(lerp(F[prev].segment, F[cur].segment)) + 6, x1 - 40), top + segH / 2 + 8);
+    const sv = lerp(F[prev].segment, F[cur].segment), inside = sx(sv) + 52 > x1;
+    g.fillStyle = inside ? "#fff" : "#222"; g.font = "24px " + FONT; g.textAlign = inside ? "right" : "left";
+    g.fillText(sv.toFixed(2), inside ? sx(sv) - 6 : sx(sv) + 6, top + segH / 2 + 8);
     g.strokeStyle = "#ccc"; g.lineWidth = 1; g.beginPath(); g.moveTo(10, top + segH + 14); g.lineTo(W - 10, top + segH + 14); g.stroke();
     g.fillStyle = "#555"; g.font = "22px " + FONT; g.textAlign = "right"; g.fillText("Slice (m)", x0 - 12, sliceTop - 4);
     for (let h = 0; h < 9; h++) {
