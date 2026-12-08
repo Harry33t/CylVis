@@ -96,7 +96,7 @@
     geo += ". ";
     document.getElementById("status").innerHTML =
       geo + "<br><b>" + f.n_stations + (f.n_stations > 1 ? " stations" : " station") + "</b>: predicted segment failure probability <b>" + f.segment.toFixed(2) + "</b> " +
-      "(reference: " + (f.segment_truth ? "fail" : "pass") + "). " + miss + " of " + valid + " valid surface cells and " + failSlices + " of 9 slices fail in the reference.";
+      "(reference: " + (f.segment_truth ? "fail" : "pass") + "). " + miss + " of " + valid + " valid surface cells are missing and " + failSlices + " of 9 slices fail in the reference.";
     document.querySelectorAll("#controls button[data-f]").forEach(b => b.classList.toggle("on", +b.dataset.f === cur));
   }
   function go(i, now) { if (i === cur) return; prev = cur; cur = i; tStart = now; lastSwitch = now; setStatus(); }
