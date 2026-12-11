@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ScanSuff-Net: Scan sufficiency assessment and missing-surface localization for tropical tree stems from incomplete TLS point clouds</title>
+<title>StemAssessNet: Scan completeness assessment and missing-region localization for tropical tree stem point clouds</title>
 <style>
   :root { --ink:#1d1d1f; --mute:#5a5a5a; --line:#d9d9d9; --bg:#ffffff; --panel:#fafafa; --miss:#b2182b; --inv:#c8c8c8; --hl:#1fb5e0; }
   * { box-sizing:border-box; }
@@ -30,7 +30,7 @@
 </head>
 <body>
 <main>
-  <h1>ScanSuff-Net: Scan sufficiency assessment and missing-surface localization for tropical tree stems from incomplete TLS point clouds</h1>
+  <h1>StemAssessNet: Scan completeness assessment and missing-region localization for tropical tree stem point clouds</h1>
   <div class="code"><a href="https://github.com/Harry33t/CylVis">Code on GitHub</a></div>
   <div class="controls" id="controls">
     <button data-f="0">1 station</button>
@@ -48,7 +48,7 @@
       <p class="sub">Side view rotating about the stem axis, horizontal scale exaggerated 4 times. Top view below with station directions. Angles are measured counterclockwise from the plot x-axis, the same convention as the surface azimuth in (b) and (c).</p>
     </div>
     <div class="panel">
-      <h3>(b) Reference missing cells</h3>
+      <h3>(b) Reference missing regions</h3>
       <canvas id="cobs" width="640" height="560"></canvas>
       <div class="legend"><span><span class="sw" style="background:var(--miss)"></span>missing</span><span><span class="sw" style="background:#fff"></span>observed</span><span><span class="sw" style="background:var(--inv)"></span>outside the valid mask</span></div>
     </div>
@@ -58,7 +58,7 @@
       <div class="legend"><span>Boxes mark the three highest-ranked cells.</span></div>
     </div>
     <div class="panel">
-      <h3>(d) Segment and slice risk</h3>
+      <h3>(d) Completeness and cross-section fit</h3>
       <canvas id="crisk" width="500" height="700"></canvas>
       <div class="legend"><span><span class="sw" style="background:var(--miss)"></span>fail</span><span><span class="sw" style="background:#969696"></span>predicted pass</span><span><span class="sw" style="background:#fff"></span>reference pass</span></div>
     </div>
@@ -217,12 +217,12 @@
   }
   function drawRisk(t) {
     const [c, g] = ctx("crisk"); const W = c.width, H = c.height; g.clearRect(0, 0, W, H);
-    const x0 = 118, x1 = 372, sx = v => x0 + v * (x1 - x0), rc = 440, rs = 28;
+    const x0 = 170, x1 = 380, sx = v => x0 + v * (x1 - x0), rc = 440, rs = 28;
     const BAR = [150, 150, 150], RED = hex2rgb(MISS), WHITE = [255, 255, 255];
     const lerp = (a, b) => a + (b - a) * t;
     function row(label, y, h, a, b, ta, tb, bold) {
       const v = lerp(a === null ? 0 : a, b === null ? 0 : b);
-      g.fillStyle = "#222"; g.font = (bold ? "bold " : "") + "26px " + FONT; g.textAlign = "right"; g.fillText(label, x0 - 12, y + h / 2 + 9);
+      g.fillStyle = "#222"; g.font = (bold ? "bold 24px " : "26px ") + FONT; g.textAlign = "right"; g.fillText(label, x0 - 12, y + h / 2 + 9);
       g.fillStyle = rgb(v > 0.5 ? RED : BAR); g.fillRect(x0, y + 4, sx(v) - x0, h - 8);
       const col = k => k ? RED : WHITE;
       g.fillStyle = rgb(mix(col(ta), col(tb), t)); g.fillRect(rc - rs / 2, y + h / 2 - rs / 2, rs, rs);
@@ -234,12 +234,12 @@
     // threshold line behind the bars
     g.setLineDash([6, 5]); g.strokeStyle = "#777"; g.lineWidth = 1.5;
     g.beginPath(); g.moveTo(sx(0.5), top); g.lineTo(sx(0.5), bot); g.stroke(); g.setLineDash([]);
-    row("Segment", top, segH, F[prev].segment, F[cur].segment, F[prev].segment_truth, F[cur].segment_truth, true);
+    row("Completeness", top, segH, F[prev].segment, F[cur].segment, F[prev].segment_truth, F[cur].segment_truth, true);
     const sv = lerp(F[prev].segment, F[cur].segment), inside = sx(sv) + 52 > x1;
     g.fillStyle = inside ? "#fff" : "#222"; g.font = "24px " + FONT; g.textAlign = inside ? "right" : "left";
     g.fillText(sv.toFixed(2), inside ? sx(sv) - 6 : sx(sv) + 6, top + segH / 2 + 8);
     g.strokeStyle = "#ccc"; g.lineWidth = 1; g.beginPath(); g.moveTo(10, top + segH + 14); g.lineTo(W - 10, top + segH + 14); g.stroke();
-    g.fillStyle = "#555"; g.font = "22px " + FONT; g.textAlign = "right"; g.fillText("Slice (m)", x0 - 12, sliceTop - 4);
+    g.fillStyle = "#555"; g.font = "22px " + FONT; g.textAlign = "left"; g.fillText("Cross-section fit (m)", 10, sliceTop - 4);
     for (let h = 0; h < 9; h++) {
       const lo = (1.5 + 0.5 * h).toFixed(1), hi = (2.0 + 0.5 * h).toFixed(1);
       row(lo + "\u2013" + hi, bot - (h + 1) * sh, sh, F[prev].slice[h], F[cur].slice[h], F[prev].slice_truth[h], F[cur].slice_truth[h], false);
